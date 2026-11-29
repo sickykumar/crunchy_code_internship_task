@@ -1,0 +1,35 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 20
+      arrivalRate: 50
+      name: "50 concurrent users per second"
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  - name: "Health + Register + List Tasks"
+    flow:
+      - get:
+          url: "/health"
+      - post:
+          url: "/api/v1/auth/register"
+          json:
+            name: "Load User {{ $randomNumber(1, 999999) }}"
+            email: "load_{{ $randomNumber(1, 999999) }}_{{ $timestamp }}@example.com"
+            password: "LoadTestPassword1!"
+          capture:
+            - json: "$.data.accessToken"
+              as: "token"
+      - post:
+          url: "/api/v1/tasks"
+          headers:
+            Authorization: "Bearer {{ token }}"
+          json:
+            title: "Load test task"
+            priority: "MEDIUM"
+      - get:
+          url: "/api/v1/tasks?page=1&limit=10"
+          headers:
+            Authorization: "Bearer {{ token }}"
