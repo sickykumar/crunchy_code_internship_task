@@ -1,0 +1,98 @@
+name: Deploy (Staging -> Production)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_ref:
+        description: "Optional git SHA or tag to roll back to"
+        required: false
+        default: ""
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: task-4/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: task-4/backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: verify
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.rollback_ref || github.sha }}
+
+      - name: Trigger staging deploy hook
+        env:
+          HOOK_URL: ${{ secrets.STAGING_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "STAGING_DEPLOY_HOOK_URL not set; skipping remote trigger"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK_URL"
+
+      - name: Verify staging /health
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          if [ -z "$STAGING_URL" ]; then
+            echo "STAGING_URL not set; skipping remote health check"
+            exit 0
+          fi
+          for i in 1 2 3 4 5; do
+            if curl -fsS "$STAGING_URL/health"; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+
+  promote-production:
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    # Configure "production" environment in GitHub Settings -> Environments with Required Reviewers
+    environment:
+      name: production
+      url: ${{ vars.PROD_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.rollback_ref || github.sha }}
+
+      - name: Trigger production deploy hook
+        env:
+          HOOK_URL: ${{ secrets.PROD_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "PROD_DEPLOY_HOOK_URL not set; skipping remote trigger"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK_URL"
+
+      - name: Verify production /health
+        env:
+          PROD_URL: ${{ vars.PROD_URL }}
+        run: |
+          if [ -z "$PROD_URL" ]; then
+            echo "PROD_URL not set; skipping remote health check"
+            exit 0
+          fi
+          for i in 1 2 3 4 5; do
+            if curl -fsS "$PROD_URL/health"; then exit 0; fi
+            sleep 5
+          done
+          exit 1

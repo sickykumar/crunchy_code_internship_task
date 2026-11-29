@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TaskFlow</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; background: #0f172a; color: #e2e8f0; }
+      .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+      button { background: #3b82f6; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+      pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>TaskFlow</h1>
+    <div class="card">
+      <p>Backend health check via Nginx proxy (<code>/health</code>):</p>
+      <button id="checkBtn">Check Health</button>
+      <pre id="output">Click "Check Health" to query /health</pre>
+    </div>
+    <script>
+      document.getElementById('checkBtn').addEventListener('click', async () => {
+        const out = document.getElementById('output');
+        try {
+          const res = await fetch('/health');
+          const data = await res.json();
+          out.textContent = JSON.stringify({ status: res.status, ...data }, null, 2);
+        } catch (err) {
+          out.textContent = 'Error: ' + err.message;
+        }
+      });
+    </script>
+  </body>
+</html>
