@@ -1,128 +1,51 @@
-# CrunchyCode Node Backend — Task Management API
+# Task 1 — Tasks API
 
-A layered **Node.js (JavaScript ESM) + Express + MongoDB (Mongoose)** backend built with clean separation of concerns, boundary validation, centralised error handling, boot-time config validation, and request-ID log tracing.
+REST API for managing tasks, built with Node.js (ESM), Express, MongoDB (Mongoose), Zod, and Pino.
 
----
+## Structure
 
-## Architecture
+Requests flow one way: `routes -> controllers -> services -> repositories -> MongoDB`.
 
-Dependencies point strictly one way:
+- `src/config/env.js` — validates `.env` on startup and exits if anything required is missing
+- `src/middleware/request-id.js` — attaches `X-Request-Id` to every request and log entry
+- `src/middleware/validate.js` — validates params, query, and body with Zod
+- `src/middleware/error-handler.js` — formats all errors into one JSON shape without leaking stack traces
+- `src/modules/tasks/` — Task model (with indexes), Zod schemas, repository, service, controller, and routes
 
-```text
-Routes  ──▶  Controllers  ──▶  Services  ──▶  Repositories  ──▶  MongoDB (Mongoose)
-  │
-  └─ Zod boundary validation (params, query, body)
-```
+## Setup
 
-| Layer | Responsibility |
-| --- | --- |
-| **Routes** (`src/modules/tasks/task.routes.js`) | HTTP method/path wiring and Zod validation middleware |
-| **Controllers** (`src/modules/tasks/task.controller.js`) | Extracts validated input, calls service, formats HTTP response |
-| **Services** (`src/modules/tasks/task.service.js`) | Business rules, pagination metadata, domain errors & logs |
-| **Repositories** (`src/modules/tasks/task.repository.js`) | Database queries via Mongoose `TaskModel` |
-
----
-
-## Tech Stack
-
-- **Runtime**: Node.js (ESM)
-- **Framework**: Express 4
-- **Database & ODM**: MongoDB + Mongoose 8 (with indexed schema)
-- **Validation**: Zod (request boundaries & boot environment config)
-- **Logging**: Pino (structured JSON logs + `AsyncLocalStorage` `requestId` tracing)
-- **Testing**: Vitest + Supertest
-
----
-
-## Getting Started
-
-### 1. Install dependencies
 ```bash
 npm install
-```
-
-### 2. Configure environment variables
-Copy `.env.example` to `.env` and set your MongoDB connection string:
-```bash
 cp .env.example .env
 ```
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `MONGODB_URI` | Yes | — | MongoDB URI (`mongodb://...` or `mongodb+srv://...`) |
-| `PORT` | No | `3000` | HTTP server port (`1–65535`) |
-| `NODE_ENV` | No | `development` | `development` \| `test` \| `production` |
-| `LOG_LEVEL` | No | `info` | Pino log level |
-| `CORS_ORIGIN` | No | `*` | Allowed CORS origin |
+Update `MONGODB_URI` in `.env` with your local or Atlas connection string.
 
-> The server validates all environment variables at startup (`src/config/env.js`) and refuses to boot (exit code `1`) if required config is missing or invalid.
-
-### 3. Run the server
-```bash
-# Development (auto-restart on file changes)
-npm run dev
-
-# Production
-npm start
-```
-
-### 4. Run tests
-```bash
-npm test
-```
-
----
-
-## API Documentation & Postman Collection
-
-- **API Design Document**: [`docs/api-design.md`](./docs/api-design.md) — resources, endpoints, status codes, `/api/v1` versioning strategy, pagination convention, and error shape.
-- **Postman Collection**: [`postman/collection.json`](./postman/collection.json) — ready-to-import collection covering both **success paths** and **failure paths** (`400`, `404`, malformed JSON).
-
-### Endpoints Summary
-
-| Method | Path | Description |
+| Variable | Required | Default |
 | --- | --- | --- |
-| `GET` | `/health` | Service & database health check |
-| `GET` | `/api/v1/tasks` | List tasks (paginated, filterable, sortable) |
-| `POST` | `/api/v1/tasks` | Create a new task |
-| `GET` | `/api/v1/tasks/:id` | Get a task by MongoDB ObjectId |
-| `PATCH` | `/api/v1/tasks/:id` | Partially update a task |
-| `DELETE` | `/api/v1/tasks/:id` | Delete a task |
+| `MONGODB_URI` | Yes | — |
+| `PORT` | No | `3000` |
+| `NODE_ENV` | No | `development` |
+| `LOG_LEVEL` | No | `info` |
+| `CORS_ORIGIN` | No | `*` |
 
----
+## Commands
 
-## Project Structure
-
-```text
-├── docs/
-│   └── api-design.md
-├── postman/
-│   └── collection.json
-├── src/
-│   ├── config/
-│   │   └── env.js
-│   ├── lib/
-│   │   ├── db.js
-│   │   ├── errors.js
-│   │   └── logger.js
-│   ├── middleware/
-│   │   ├── error-handler.js
-│   │   ├── request-id.js
-│   │   └── validate.js
-│   ├── modules/
-│   │   └── tasks/
-│   │       ├── task.controller.js
-│   │       ├── task.model.js
-│   │       ├── task.repository.js
-│   │       ├── task.routes.js
-│   │       ├── task.schemas.js
-│   │       └── task.service.js
-│   ├── app.js
-│   └── server.js
-├── tests/
-│   ├── config.test.js
-│   └── tasks.api.test.js
-├── .env.example
-├── .gitignore
-└── package.json
+```bash
+npm run dev    # start with auto-reload
+npm start      # start normally
+npm test       # run unit and API tests
 ```
+
+## Endpoints
+
+Base path: `/api/v1`
+
+- `GET /health` — server & DB status
+- `GET /api/v1/tasks` — list tasks (`page`, `limit`, `status`, `priority`, `sortBy`, `sortOrder`)
+- `POST /api/v1/tasks` — create a task
+- `GET /api/v1/tasks/:id` — get a task by ID
+- `PATCH /api/v1/tasks/:id` — update a task
+- `DELETE /api/v1/tasks/:id` — delete a task
+
+More details in `docs/api-design.md`. A Postman collection covering both valid and invalid requests is in `postman/collection.json`.
